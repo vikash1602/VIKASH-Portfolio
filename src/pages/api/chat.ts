@@ -66,7 +66,11 @@ export async function POST({ request }: { request: Request }) {
     return json({ reply: local, local: true });
   }
 
-  const context = retrieveContext(validated.message);
+  // Retrieve on the current message plus the most recent user turn, so
+  // follow-ups that name no project ("how does its escalation work?") stay
+  // on the previous topic.
+  const lastUserTurn = [...validated.history].reverse().find((t) => t.role === 'user');
+  const context = retrieveContext(validated.message, lastUserTurn?.content ?? '');
   const systemPrompt = buildSystemPrompt(context);
   const result = await callGroq(config, systemPrompt, validated.history, validated.message);
 

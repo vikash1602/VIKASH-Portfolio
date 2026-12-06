@@ -14,19 +14,27 @@ const { variant } = Astro.props;
 ---
 
 <div class="flex min-h-0 flex-1 flex-col" data-chat-root data-variant={variant}>
-  <!-- Suggested questions (server-rendered, zero API calls) -->
-  <div class="flex flex-wrap gap-2 border-b-2 border-neo-black/10 px-3 py-2.5" data-chat-chips aria-label="Suggested questions">
-    {
-      SUGGESTED_QUESTIONS.map((q) => (
-        <button
-          type="button"
-          class="chat-chip border-2 border-neo-black bg-neo-white px-2 py-1 font-mono text-[11px] font-bold transition-colors hover:bg-neo-yellow"
-          data-chat-chip
-        >
-          {q}
-        </button>
-      ))
-    }
+  <!-- Suggested questions (server-rendered, zero API calls).
+       Bounded at every viewport: the conversation viewport must always keep
+       its flex height, otherwise long suggestion lists crush it to zero. -->
+  <div
+    class="max-h-36 overflow-y-auto border-b-2 border-neo-black/10 px-3 py-2.5"
+    data-chat-chips
+    aria-label="Suggested questions"
+  >
+    <div class="flex flex-wrap gap-2">
+      {
+        SUGGESTED_QUESTIONS.map((q) => (
+          <button
+            type="button"
+            class="chat-chip border-2 border-neo-black bg-neo-white px-2 py-1 font-mono text-[11px] font-bold transition-colors hover:bg-neo-yellow"
+            data-chat-chip
+          >
+            {q}
+          </button>
+        ))
+      }
+    </div>
   </div>
 
   <!-- Conversation -->

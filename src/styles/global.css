@@ -215,40 +215,143 @@ html.no-js [data-reveal] {
 }
 
 /* ---------------------------------------------------------------------------
-   Custom cursor (desktop, fine pointer only — activated by scripts/cursor.ts)
+   Blueprint Command Cursor — four corner brackets + electric-blue centre
+   square + optional yellow command label. Square geometry, no glow, no
+   shadows, pointer-events none. Follows the pointer directly (no easing).
 --------------------------------------------------------------------------- */
 #cursor {
   position: fixed;
   top: 0;
   left: 0;
   z-index: 9999;
-  width: 24px;
-  height: 24px;
-  border-radius: 9999px;
-  background: #fff;
-  border: 2px solid transparent;
-  mix-blend-mode: difference;
+  width: 44px;
+  height: 44px;
+  margin-left: -22px;
+  margin-top: -22px;
   pointer-events: none;
   opacity: 0;
-  transform: translate(-50%, -50%);
+  /* Position is written as transform on every pointermove — never transitioned. */
   transition:
-    left 0.1s linear,
-    top 0.1s linear,
-    width 0.2s ease,
-    height 0.2s ease,
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    opacity 0.2s ease;
+    opacity 0.18s ease,
+    width 0.15s ease-out,
+    height 0.15s ease-out,
+    margin 0.15s ease-out;
 }
 #cursor.is-active {
   opacity: 1;
 }
-#cursor.is-hover {
-  width: 60px;
-  height: 60px;
+.bp-bracket {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 0 solid var(--color-neo-black);
+  transition:
+    width 0.15s ease-out,
+    height 0.15s ease-out;
+}
+.bp-tl {
+  top: 0;
+  left: 0;
+  border-top-width: 2px;
+  border-left-width: 2px;
+}
+.bp-tr {
+  top: 0;
+  right: 0;
+  border-top-width: 2px;
+  border-right-width: 2px;
+}
+.bp-bl {
+  bottom: 0;
+  left: 0;
+  border-bottom-width: 2px;
+  border-left-width: 2px;
+}
+.bp-br {
+  bottom: 0;
+  right: 0;
+  border-bottom-width: 2px;
+  border-right-width: 2px;
+}
+.bp-centre {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  transform: translate(-50%, -50%);
+  background: var(--color-neo-blue);
+  transition: transform 0.12s ease-out;
+}
+.bp-label {
+  position: absolute;
+  left: 30px;
+  top: -6px;
+  padding: 3px 7px;
   background: var(--color-neo-yellow);
-  border-color: var(--color-neo-black);
-  mix-blend-mode: normal;
+  border: 2px solid var(--color-neo-black);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  color: var(--color-neo-black);
+  opacity: 0;
+  transform: scale(0.9);
+  transition:
+    opacity 0.12s ease-out,
+    transform 0.12s ease-out;
+}
+#cursor.is-flipped .bp-label {
+  left: auto;
+  right: 30px;
+}
+#cursor.has-label .bp-label {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Hover states: brackets expand, centre grows, label shows */
+#cursor.is-hover {
+  width: 52px;
+  height: 52px;
+  margin-left: -26px;
+  margin-top: -26px;
+}
+#cursor.is-hover .bp-bracket {
+  width: 16px;
+  height: 16px;
+}
+#cursor.is-hover .bp-centre {
+  transform: translate(-50%, -50%) scale(1.5);
+}
+#cursor.is-card .bp-bracket {
+  width: 18px;
+  height: 18px;
+}
+#cursor.is-nav .bp-bracket {
+  width: 14px;
+  height: 14px;
+}
+
+/* Click: brief mechanical compression */
+#cursor.is-press .bp-bracket {
+  width: 8px;
+  height: 8px;
+}
+#cursor.is-press .bp-centre {
+  transform: translate(-50%, -50%) scale(0.7);
+}
+
+/* Text fields and selection keep the native cursor; the instrument hides. */
+#cursor.is-text {
+  opacity: 0;
+}
+html.has-cursor input,
+html.has-cursor textarea,
+html.has-cursor select,
+html.has-cursor [contenteditable='true'] {
+  cursor: auto !important;
 }
 
 /* ---------------------------------------------------------------------------
@@ -411,9 +514,6 @@ html.no-js [data-reveal] {
   .card-press,
   .tech-tile {
     transition: none;
-  }
-  #cursor {
-    display: none;
   }
   .chat-typing span {
     animation: none;

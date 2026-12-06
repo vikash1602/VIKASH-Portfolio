@@ -110,8 +110,15 @@ if (!import.meta.env.DEV) {
     >
     </canvas>
 
-    <!-- Custom cursor -->
-    <div id="cursor" aria-hidden="true"></div>
+    <!-- Blueprint Command Cursor (brackets + centre square + command label) -->
+    <div id="cursor" aria-hidden="true">
+      <span class="bp-bracket bp-tl"></span>
+      <span class="bp-bracket bp-tr"></span>
+      <span class="bp-bracket bp-bl"></span>
+      <span class="bp-bracket bp-br"></span>
+      <span class="bp-centre"></span>
+      <span class="bp-label"></span>
+    </div>
 
     <div class="relative z-10">
       <slot />

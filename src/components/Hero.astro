@@ -27,13 +27,18 @@ import { hero } from '../data/content';
       </p>
 
       <div class="mt-10 flex flex-wrap items-center gap-4">
-        <a href={hero.buttons.projects.href} class="btn bg-neo-black text-neo-white">
+        <a
+          href={hero.buttons.projects.href}
+          class="btn bg-neo-black text-neo-white"
+          data-cursor-label="EXPLORE ↗"
+        >
           {hero.buttons.projects.label} <span aria-hidden="true">&rarr;</span>
         </a>
         <a
           href={hero.buttons.cv.href}
           download
           class="btn bg-neo-white text-neo-black"
+          data-cursor-label="DOWNLOAD ↓"
         >
           <svg
             class="h-4 w-4"

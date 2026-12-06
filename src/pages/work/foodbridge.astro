@@ -1,0 +1,481 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { site } from '../../data/content';
+
+const FB_URLS = {
+  repo: 'https://github.com/vikash1602/FoodBridge',
+};
+
+const stack = [
+  'React 18',
+  'TypeScript',
+  'Vite',
+  'Tailwind CSS',
+  'Django 5',
+  'Django REST Framework',
+  'PostgreSQL 16',
+  'Server-Sent Events',
+  'Leaflet',
+  'Pillow',
+  'SimpleJWT',
+  'Resend',
+  'pytest',
+  'Playwright',
+];
+
+const roles = [
+  {
+    title: 'Donor',
+    detail:
+      'Posts surplus food through a 3-step wizard (what, how much, where/when with a safety window), attaches photos, sees live listing status, receives a 4-digit pickup code when a volunteer claims, hands over the food, and builds a trust score with every completed rescue. Donors must have a verified organization before posting.',
+  },
+  {
+    title: 'Volunteer / NGO',
+    detail:
+      'Browses a live rescue feed sorted by urgency × distance, filters by radius/food type/veg, claims a listing (race-free, one tap), collects it by verifying the donor’s pickup code, delivers it with a note and photo proof, rates the counterparty, and is notified of new nearby food in real time.',
+  },
+  {
+    title: 'Admin',
+    detail:
+      'Verifies donor organizations (the gate that unlocks posting), reviews community reports (uphold → trust penalty, dismiss), suspends/unsuspends users, and sees platform-wide impact totals.',
+  },
+];
+
+const workflows = [
+  {
+    stage: '01',
+    name: 'POSTING SURPLUS FOOD',
+    detail:
+      'The donor fills the 3-step wizard (what + food type + veg flag + allergens → quantity + unit → pickup address with map pin + safety window), optionally attaches a photo, and submits. The backend validates and re-encodes the image (EXIF stripped), creates the listing, and fans out a listing.created event plus personal notifications to volunteers inside the first escalation radius.',
+  },
+  {
+    stage: '02',
+    name: 'LIVE ALERTS',
+    detail:
+      'Every volunteer with a base location inside the current alert radius is notified instantly; the feed page holds an SSE connection and shows new listings the moment they appear. The alert radius widens on a schedule (3 km → 6 km → 12 km) the longer the listing waits.',
+  },
+  {
+    stage: '03',
+    name: 'CLAIMING',
+    detail:
+      'A volunteer claims from the feed; SELECT ... FOR UPDATE plus a partial unique index guarantee exactly one winner (losers get a friendly 409). The claim status shows on both sides and the donor’s pickup code becomes visible.',
+  },
+  {
+    stage: '04',
+    name: 'PICKUP VERIFICATION WITH PHOTO PROOF',
+    detail:
+      'The volunteer collects the food, enters the 4-digit code the donor shows them; wrong codes are rejected, the right code flips the claim to picked_up. Delivery photos are validated and EXIF-stripped through the same image pipeline before storage.',
+  },
+  {
+    stage: '05',
+    name: 'DELIVERY COMPLETION',
+    detail:
+      'The volunteer marks the listing delivered with a location note and optional photo proof; trust scores update on both sides (+8 delivery, +2 per 5★ rating; late cancels and no-shows penalize), the listing closes, and notifications fire to everyone involved.',
+  },
+  {
+    stage: '06',
+    name: 'IMPACT TRACKING',
+    detail:
+      'A personal impact dashboard (meals rescued, deliveries, listings posted, trust score with badges) plus a leaderboard; admins see platform-wide totals (listings ever, delivered, meals-equivalent, average claim time).',
+  },
+];
+
+const decisions = [
+  {
+    title: 'Race-free claiming',
+    problem:
+      'Two volunteers tapping “Claim” on the same listing must not both win — the classic check-then-insert race.',
+    decision:
+      'The claim action locks the listing row with SELECT ... FOR UPDATE inside an atomic transaction, re-checks the listing is still open after acquiring the lock, and a partial unique constraint on claims (rows in active statuses may reference a listing only once) acts as a database-level safety net independent of application code.',
+    outcome:
+      'A 50-thread concurrency test drives fifty simultaneous claims against one listing and asserts exactly 1 × HTTP 201, 49 × HTTP 409, and exactly one claim row — verified on every test run.',
+  },
+  {
+    title: 'Live rescue feed',
+    problem:
+      'Volunteers must see new surplus food the moment it is posted, without polling the whole database, and without a WebSocket infrastructure dependency.',
+    decision:
+      'An append-only Event table plus a plain Django async view streaming Server-Sent Events from a cursor. Reconnects replay from Last-Event-ID (or the last 30 seconds), so a dropped connection never loses an event. The Event table doubles as the notification store.',
+    outcome:
+      'One HTTP request per volunteer, no Redis, replay for free. The frontend client opens SSE first and degrades automatically to 10-second polling after two consecutive errors, then upgrades back when the stream recovers.',
+  },
+  {
+    title: 'Alert escalation',
+    problem:
+      'A fixed alert radius either spams nearby volunteers with everything or hides food that is worth a longer trip.',
+    decision:
+      'The escalation radius is computed at query time — a SQL CASE over now − created_at annotated per row (tiers configured as 3 km → 6 km → 12 km). Every viewer sees the same ring for the same listing, and correctness never depends on a background scheduler having run.',
+    outcome:
+      'Cron only materializes expiry and penalties; the feed, the map and the notifications all agree on the current radius, and the behaviour is covered by the listing test suite (tier progression, urgency-beats-distance ordering, no expired listings ever returned).',
+  },
+  {
+    title: 'Pickup verification',
+    problem:
+      'Proving a food handover actually happened, between strangers, without a payment trail.',
+    decision:
+      'When a claim is made, the backend generates a 4-digit pickup code stored on the claim; only the donor’s side displays it. The volunteer must submit it via the verify-pickup endpoint — wrong codes are rejected, the right code moves the claim to picked_up. Delivery completes with a note and optional photo proof, validated and EXIF-stripped through the same Pillow pipeline as listing photos.',
+    outcome:
+      'Every handover is provable, trust-score events are anchored to verified handovers, and donors can see exactly where their food landed.',
+  },
+  {
+    title: 'Delivery outbox',
+    problem:
+      'OTP login needs an email, but sending mail inside the request path is slow and fragile — and a crashed process must not lose the message.',
+    decision:
+      'The request path writes a durable EmailOutbox row and answers the client immediately (OTP in ~10 ms, never waiting on the mail server); a retry worker claims rows atomically and delivers through Resend, recording accepted or categorized-failed with up to 5 attempts.',
+    outcome:
+      'Restart-safe and multi-worker-safe, honest delivery status shown in the UI, and the OTP code itself is hashed with a 5-minute expiry, 5-attempt limit and 30-second resend cooldown.',
+  },
+  {
+    title: 'Cloudflare-safe Resend integration',
+    problem:
+      'Resend API calls made with default client signatures were rejected at Cloudflare’s edge with an opaque 1010 block before ever reaching Resend’s auth layer — the OTP pipeline looked broken while the code was correct.',
+    decision:
+      'The outbound request sends an explicit named User-Agent header so it passes the edge, and the delivery outcome (including provider status codes and Cloudflare’s 1010 classification) is recorded on the outbox row and surfaced in the UI instead of being guessed.',
+    outcome:
+      'A verified working integration — a real test send recorded an accepted event with a provider message id, and delivery failures are now diagnosable from the outbox instead of silent.',
+  },
+];
+
+const testing = [
+  {
+    value: '127',
+    label: 'BACKEND · PYTEST',
+    color: 'text-neo-green',
+    detail:
+      'All passing. Coverage highlights: the 50-thread claim-concurrency test (1 × 201 / 49 × 409 / exactly one claim row); JWT refresh, expiry and tamper; the OTP lifecycle (hashing, expiry, attempt limits, cooldown, cache-wipe survival verified from a second Python process); image validation (format checks, size cap, EXIF stripping, decompression-bomb guard, WebP/PNG/JPEG re-encoding); storage selection; location-privacy fuzzing; escalation tiers and expiry-at-query-time; cron endpoint security; notifications; stats caching; reports and admin flows.',
+  },
+  {
+    value: '48',
+    label: 'BROWSER · PLAYWRIGHT',
+    color: 'text-neo-pink',
+    detail:
+      '48 tests across 10 spec files, all passing in their last complete runs. They cover the full rescue lifecycle through the real UI (donor posts via the wizard → volunteer claims → code verification → delivery), a double-claim 409 race, six LocationPicker checks, dashboard layout alignment at three desktop viewports, map behaviour, the mobile list/map switch, photo upload through the API, the OTP delivery-status line, guided-tour behaviour, the Help centre, button design tokens, the Impact empty state and the image-upload browser flow.',
+  },
+];
+
+const verification = [
+  'A storage-selection test suite that asserts the exact backend configuration for AWS vs S3-compatible endpoints.',
+  'A measurement config that loads every sidebar page against the production build and reports TTFB, FCP, network-quiet and JS-KB.',
+  'Deployment verification checklists in DEPLOYMENT.md and PROJECT_REPORT.md.',
+];
+
+const gallery = [
+  { img: 'rescue-feed', caption: 'Rescue feed — live listings sorted by urgency × distance, with the Leaflet map showing the current alert ring.' },
+  { img: 'listing-detail', caption: 'Listing detail — safety window, trusted-donor badge and the kitchen countdown before claiming.' },
+  { img: 'post-food', caption: 'Donor wizard — allergens, organization, notes and the photo pipeline (validated, re-encoded, EXIF-stripped).' },
+  { img: 'join-bridge', caption: 'Join the bridge — role selection: one account, one side of the counter.' },
+  { img: 'help', caption: 'Help & how it works — the full rescue process, food safety and pickup verification explained.' },
+  { img: 'my-rescues', caption: 'My rescues — claimed → picked up → delivered, including honest no-show handling.' },
+  { img: 'impact', caption: 'Impact — meals rescued, deliveries, trust score with badges and a weekly trend.' },
+];
+---
+
+<Layout
+  title="FoodBridge Case Study — Real-Time Surplus Food Rescue & Delivery Platform | Vikash G"
+  description="Case study of FoodBridge: a location-based surplus food rescue platform with race-free claiming (PostgreSQL row-level locking), SSE live rescue feeds, trust scores, OTP login and an EN/Tamil experience — validated by 127 backend tests and 48 Playwright tests."
+>
+  <div class="relative z-10">
+    <!-- Case-study header -->
+    <header class="border-b-4 border-neo-black bg-neo-white">
+      <nav class="mx-auto flex max-w-7xl items-center justify-between gap-3 p-4" aria-label="Case study navigation">
+        <a
+          href="/"
+          class="bg-neo-black px-3 py-2 font-mono text-sm font-bold text-neo-green shadow-hard-sm transition-transform hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none"
+        >
+          {site.logo}<span class="ml-1 inline-block h-3 w-2 animate-pulse bg-neo-green align-middle"></span>
+        </a>
+        <a
+          href="/#projects"
+          class="border-2 border-neo-black bg-neo-yellow px-3.5 py-2 font-mono text-xs font-bold tracking-widest shadow-hard-sm transition-transform hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none"
+          data-cursor-label="GO ↗"
+        >
+          ← BACK TO SELECTED WORKS
+        </a>
+      </nav>
+    </header>
+
+    <main id="main" class="mx-auto max-w-5xl px-4 py-14 sm:px-6 md:py-20">
+      <!-- Hero -->
+      <div data-reveal>
+        <p class="font-mono text-xs font-bold tracking-widest text-neo-black/60">
+          CASE_STUDY // FULL STACK · LOCATION-BASED · SOCIAL IMPACT
+        </p>
+        <h1 class="mt-4 font-display text-4xl font-bold uppercase leading-[0.95] tracking-tight sm:text-6xl">
+          FoodBridge: Real-Time Surplus <span class="text-stroke">Food Rescue</span> &amp; Delivery Platform
+        </h1>
+        <div class="mt-6 flex flex-wrap gap-2">
+          {stack.map((tag) => (
+            <span class="bg-neo-black px-2.5 py-1 font-mono text-xs font-bold text-white">{tag}</span>
+          ))}
+        </div>
+
+        <!-- Action: source code (repo is public). No live demo yet — staging runbook prepared. -->
+        <div class="mt-8 flex flex-wrap gap-3">
+          <a
+            href={FB_URLS.repo}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn bg-neo-blue text-white"
+            data-cursor-label="GITHUB SOURCE ↗"
+          >
+            GITHUB SOURCE <span aria-hidden="true">↗</span>
+          </a>
+          <a href="#publication" class="btn bg-neo-purple text-white" data-cursor-label="DEPLOYMENT ↘">
+            DEPLOYMENT <span aria-hidden="true">↘</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Hero screenshot (mobile full-page capture — shown at phone width) -->
+      <figure class="mt-10 border-4 border-neo-black bg-neo-black shadow-hard-md" data-reveal>
+        <img
+          src="/images/projects/foodbridge/landing.webp"
+          alt="FoodBridge landing page: the surplus-food network hero with a freshness countdown and donor/volunteer entry points."
+          width="498"
+          height="1600"
+          class="mx-auto block w-full max-w-[420px]"
+          loading="lazy"
+        />
+        <figcaption class="border-t-4 border-neo-black bg-white px-4 py-2.5 text-center font-mono text-[11px] tracking-widest text-neo-black/60">
+          Landing page — city-first deployment for Vaniyambadi, Tamil Nadu, with an EN/தமிழ் toggle.
+        </figcaption>
+      </figure>
+
+      <!-- 01 Overview -->
+      <section class="mt-14" aria-label="Overview" data-reveal>
+        <p class="font-mono text-xs font-bold tracking-widest text-neo-black/50">01 // OVERVIEW</p>
+        <div class="mt-3 border-x-4 border-neo-black bg-white p-6 shadow-hard-md md:p-8">
+          <p class="text-sm leading-relaxed md:text-base">
+            FoodBridge is a <strong>live surplus-food rescue network</strong> that connects people with food to spare
+            with people who need it. Restaurants, caterers, hostels and home cooks post surplus food with a pickup
+            location and a safety window; nearby volunteers claim it, collect it with a verified handover, and deliver
+            it to people or NGOs nearby — before the food spoils.
+          </p>
+          <p class="mt-4 text-sm leading-relaxed md:text-base">
+            The problem it solves is <mark class="marker bg-transparent font-bold">coordination speed and trust</mark>.
+            Surplus food is perishable and time-critical: a meal that sits unclaimed for two hours is waste. FoodBridge
+            treats every listing as a race against a countdown — listings carry an explicit “safe until” time, alerts
+            escalate to wider radiuses the longer food waits, and every handover is proven with a 4-digit pickup code
+            instead of good intentions. Donors see exactly where their food landed; volunteers build a public trust
+            score with every completed rescue.
+          </p>
+          <p class="mt-4 text-sm leading-relaxed md:text-base">
+            It is deliberately <strong>city-first</strong> — the deployment is configured for Vaniyambadi, Tamil Nadu,
+            with an EN/தமிழ் toggle — and reusable for any town via environment variables.
+          </p>
+          <p class="mt-4 border-l-4 border-neo-blue bg-neo-white p-3 font-mono text-xs leading-relaxed text-neo-black/80">
+            What makes it technically interesting: correctness under concurrency (exactly one volunteer wins a claim,
+            enforced by row locking plus a partial unique index and proven with a 50-thread test), a real-time rescue
+            feed built on Server-Sent Events with a polling fallback, query-time alert-radius escalation that never
+            depends on a scheduler for correctness, a durable PostgreSQL outbox for OTP email delivery with retry
+            semantics, location-privacy fuzzing baked into the API, and an image pipeline that strips EXIF (including
+            GPS) from every photo before it is stored.
+          </p>
+        </div>
+      </section>
+
+      <!-- 02 Roles -->
+      <section class="mt-14" aria-label="Roles" data-reveal>
+        <p class="font-mono text-xs font-bold tracking-widest text-neo-black/50">02 // ROLES</p>
+        <h2 class="mt-2 font-display text-3xl font-bold uppercase md:text-4xl">Built for both sides of the counter</h2>
+        <div class="mt-5 grid gap-4 md:grid-cols-3">
+          {
+            roles.map((role) => (
+              <div class="flex h-full flex-col border-4 border-neo-black bg-white p-5 shadow-hard-sm">
+                <h3 class="font-display text-lg font-bold uppercase">{role.title}</h3>
+                <p class="mt-2 text-sm leading-relaxed text-neo-black/80">{role.detail}</p>
+              </div>
+            ))
+          }
+        </div>
+      </section>
+
+      <!-- 03 Workflows -->
+      <section class="mt-14" aria-label="Core workflows" data-reveal>
+        <p class="font-mono text-xs font-bold tracking-widest text-neo-black/50">03 // CORE WORKFLOWS</p>
+        <h2 class="mt-2 font-display text-3xl font-bold uppercase md:text-4xl">Every handover proved</h2>
+        <ol class="mt-5 grid gap-4 sm:grid-cols-2">
+          {
+            workflows.map((w) => (
+              <li class="border-4 border-neo-black bg-white p-5 shadow-hard-sm">
+                <p class="flex items-center gap-2">
+                  <span class="bg-neo-black px-2 py-0.5 font-mono text-[11px] font-bold text-neo-green">{w.stage}</span>
+                  <span class="font-display text-lg font-bold uppercase">{w.name}</span>
+                </p>
+                <p class="mt-2 text-sm leading-relaxed text-neo-black/80">{w.detail}</p>
+              </li>
+            ))
+          }
+        </ol>
+      </section>
+
+      <!-- 04 Architecture -->
+      <section class="mt-14" aria-label="Architecture" data-reveal>
+        <p class="font-mono text-xs font-bold tracking-widest text-neo-black/50">04 // ARCHITECTURE</p>
+        <h2 class="mt-2 font-display text-3xl font-bold uppercase md:text-4xl">
+          Django 5 + <span class="text-stroke">PostgreSQL 16</span> behind a React SPA
+        </h2>
+        <div class="mt-5 border-x-4 border-neo-black bg-white p-6 shadow-hard-md md:p-8">
+          <p class="text-sm leading-relaxed md:text-base">
+            The backend is <strong>Django 5 + Django REST Framework</strong> with PostgreSQL as the single source of
+            truth. Real-time delivery is a plain Django async view streaming Server-Sent Events from an append-only
+            Event table — reconnects replay from <code class="bg-black/10 px-1">Last-Event-ID</code>, so no event is
+            ever missed without extra infrastructure. The frontend is a React 18 + TypeScript SPA (Vite, Tailwind) with
+            TanStack Query, Leaflet maps, and an SSE client that degrades to 10-second polling if the stream fails
+            twice. Emails go through Resend behind a durable PostgreSQL outbox with retry. Photos are validated,
+            re-encoded and EXIF-stripped with Pillow, then stored via a pluggable Django storage backend (local disk in
+            development; an S3-compatible object store in production) and served through short-lived presigned URLs.
+          </p>
+          <pre class="mt-5 overflow-x-auto border-2 border-neo-black bg-neo-black p-4 font-mono text-xs leading-relaxed text-neo-green"><code>React 18 + TypeScript + Vite frontend (Tailwind, Leaflet, TanStack Query)
+        ↓  (JWT auth, multipart uploads, JSON API)
+Django 5 + Django REST Framework API
+   ├── claims app (SELECT ... FOR UPDATE + partial unique index)
+   ├── listings app (query-time escalation, image pipeline, geo feed)
+   ├── accounts app (OTP login, trust engine, organization verification)
+        ↓
+PostgreSQL (rows, partial unique indexes, Event table, EmailOutbox)
+        ↓                              ↓
+SSE stream → volunteers          Resend (via EmailOutbox retry worker)
+(polling fallback after 2 errors)      ↓
+                                  OTP email to donor/volunteer</code></pre>
+        </div>
+      </section>
+
+      <!-- 05 Engineering decisions -->
+      <section class="mt-14" aria-label="Key engineering decisions" data-reveal>
+        <p class="font-mono text-xs font-bold tracking-widest text-neo-black/50">05 // KEY ENGINEERING DECISIONS</p>
+        <h2 class="mt-2 font-display text-3xl font-bold uppercase md:text-4xl">Problems, decisions, outcomes</h2>
+        <div class="mt-5 space-y-4">
+          {
+            decisions.map((d) => (
+              <div class="border-4 border-neo-black bg-white p-6 shadow-hard-sm">
+                <h3 class="font-display text-xl font-bold uppercase">{d.title}</h3>
+                <p class="mt-2 text-sm leading-relaxed">
+                  <strong class="text-neo-red uppercase tracking-wide text-xs">Problem — </strong>
+                  {d.problem}
+                </p>
+                <p class="mt-2 text-sm leading-relaxed">
+                  <strong class="text-neo-blue uppercase tracking-wide text-xs">Decision — </strong>
+                  {d.decision}
+                </p>
+                <p class="mt-2 text-sm leading-relaxed">
+                  <strong class="text-neo-green uppercase tracking-wide text-xs">Outcome — </strong>
+                  {d.outcome}
+                </p>
+              </div>
+            ))
+          }
+        </div>
+      </section>
+
+      <!-- 06 Screenshots -->
+      <section class="mt-14" aria-label="Screenshots" data-reveal>
+        <p class="font-mono text-xs font-bold tracking-widest text-neo-black/50">06 // INSIDE THE PLATFORM</p>
+        <h2 class="mt-2 font-display text-3xl font-bold uppercase md:text-4xl">Genuine screenshots</h2>
+        <div class="mt-6 space-y-8">
+          {
+            gallery.map((shot) => (
+              <figure class="border-4 border-neo-black bg-neo-black shadow-hard-md">
+                <img
+                  src={`/images/projects/foodbridge/${shot.img}.webp`}
+                  alt={`FoodBridge ${shot.img.replace(/-/g, ' ')} screenshot.`}
+                  width="1200"
+                  height="750"
+                  class="block w-full"
+                  loading="lazy"
+                />
+                <figcaption class="border-t-4 border-neo-black bg-white px-4 py-2.5 text-xs leading-relaxed text-neo-black/80">
+                  {shot.caption}
+                </figcaption>
+              </figure>
+            ))
+          }
+        </div>
+      </section>
+
+      <!-- 07 Testing -->
+      <section class="mt-14" aria-label="Testing and validation" data-reveal>
+        <p class="font-mono text-xs font-bold tracking-widest text-neo-black/50">07 // TESTING &amp; VALIDATION</p>
+        <h2 class="mt-2 font-display text-3xl font-bold uppercase md:text-4xl">Verified by suites, not slogans</h2>
+        <dl class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {
+            testing.map((t) => (
+              <div class="border-4 border-neo-black bg-white p-6 shadow-hard-sm">
+                <dd class={`font-display text-4xl font-bold ${t.color}`}>{t.value}</dd>
+                <dt class="mt-2 font-mono text-[10px] font-bold tracking-widest text-neo-black/60">{t.label}</dt>
+                <dd class="mt-3 text-xs leading-relaxed text-neo-black/80">{t.detail}</dd>
+              </div>
+            ))
+          }
+        </dl>
+        <ul class="mt-5 border-l-4 border-neo-purple bg-white p-6 shadow-hard-sm">
+          {
+            verification.map((line) => (
+              <li class="mb-2 flex gap-2 text-sm leading-relaxed last:mb-0">
+                <span class="font-bold text-neo-purple" aria-hidden="true">
+                  &gt;
+                </span>
+                <span>{line}</span>
+              </li>
+            ))
+          }
+        </ul>
+      </section>
+
+      <!-- 08 Publication -->
+      <section id="publication" class="mt-14 scroll-mt-24" aria-label="Deployment status" data-reveal>
+        <p class="font-mono text-xs font-bold tracking-widest text-neo-black/50">08 // DEPLOYMENT STATUS</p>
+        <h2 class="mt-2 font-display text-3xl font-bold uppercase md:text-4xl">
+          Staging <span class="text-stroke">prepared</span>
+        </h2>
+        <div class="mt-5 border-4 border-neo-black bg-white p-6 shadow-hard-md md:p-8">
+          <p class="text-sm leading-relaxed md:text-base">
+            The project is under active development with a staging deployment prepared but not yet published: the
+            repository’s <code class="bg-black/10 px-1">DEPLOYMENT.md</code> documents a
+            <strong>$0/month Vercel + Render + Neon runbook</strong> for taking it live.
+          </p>
+          <ul class="mt-4 space-y-2">
+            {
+              [
+                'Frontend: Vercel.',
+                'Backend: Render (Docker).',
+                'Database: Neon PostgreSQL.',
+                'All three configured through environment variables — the app is city-reusable out of the box.',
+              ].map((line) => (
+                <li class="flex gap-2 text-sm leading-relaxed">
+                  <span class="font-bold text-neo-green" aria-hidden="true">
+                    ✓
+                  </span>
+                  <span>{line}</span>
+                </li>
+              ))
+            }
+          </ul>
+          <p class="mt-4 border-l-4 border-neo-blue bg-neo-white p-3 font-mono text-xs leading-relaxed text-neo-black/80">
+            This case study will link the live deployment here the moment it is published.
+          </p>
+          <a
+            href={FB_URLS.repo}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn mt-5 bg-neo-blue text-white"
+            data-cursor-label="GITHUB SOURCE ↗"
+          >
+            GITHUB SOURCE <span aria-hidden="true">↗</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Back -->
+      <div class="mt-16 flex flex-wrap justify-center gap-4 pb-10" data-reveal>
+        <a href="/#projects" class="btn bg-neo-black text-neo-white" data-cursor-label="GO ↗">
+          ← BACK TO SELECTED WORKS
+        </a>
+        <a href={`mailto:${site.email}?subject=${encodeURIComponent('Project Inquiry')}`} class="btn bg-neo-yellow text-neo-black" data-cursor-label="CONNECT ↗">
+          ASK ME ABOUT FOODBRIDGE
+        </a>
+      </div>
+    </main>
+  </div>
+</Layout>

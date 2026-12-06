@@ -23,10 +23,22 @@ export interface ChatConfig {
 export function getChatConfig(): ChatConfig {
   // astro:env/server secrets are resolved lazily at runtime (never bundled):
   // .env files in dev, process.env on Vercel.
+  //
+  // GROQ_BASE_URL is a DEV-ONLY override used by the mock provider tests
+  // (scripts/mock-groq-server.mjs). Production builds ALWAYS talk to the real
+  // Groq endpoint — a stray override can never silently swap in a mock.
+  const REAL_GROQ = 'https://api.groq.com/openai/v1';
+  const isProd = import.meta.env.PROD === true;
+  const baseUrl = isProd || !GROQ_BASE_URL || GROQ_BASE_URL === REAL_GROQ ? REAL_GROQ : GROQ_BASE_URL;
+  if (!isProd && baseUrl !== REAL_GROQ) {
+    console.warn(
+      `[folio] GROQ_BASE_URL override active in dev: ${baseUrl} — responses come from the mock/test provider, not Groq.`,
+    );
+  }
   return {
     apiKey: GROQ_API_KEY,
     model: GROQ_MODEL,
-    baseUrl: GROQ_BASE_URL,
+    baseUrl,
     enabled: CHATBOT_ENABLED,
   };
 }
@@ -100,9 +112,14 @@ function scoreCategory(cat: KnowledgeCategory, text: string): number {
   return score;
 }
 
-/** Returns the 1-2 most relevant context blocks (plus contact info when asked). */
-export function retrieveContext(message: string): string {
-  const text = ` ${message.toLowerCase()} `;
+/**
+ * Returns the 1-2 most relevant context blocks (plus contact info when asked).
+ * `historyHint` is the most recent user turn — follow-up questions like "how
+ * does its escalation work?" name no project, so the previous topic is scored
+ * alongside the current message to keep retrieval on-subject.
+ */
+export function retrieveContext(message: string, historyHint = ''): string {
+  const text = ` ${message.toLowerCase()} ${historyHint.toLowerCase()} `;
   const scored = KNOWLEDGE.map((cat) => ({ cat, score: scoreCategory(cat, text) }))
     .filter((s) => s.score > 0)
     .sort((a, b) => b.score - a.score);
@@ -208,7 +225,7 @@ const LOCAL_TRIGGERS: LocalTrigger[] = [
     ],
   },
   {
-    pattern: /\b(pizza|recipe|cook|cooking|biryani|food)\b/i,
+    pattern: /\b(pizza|recipe|cook|cooking|biryani)\b/i,
     responses: [
       "I'm a portfolio assistant, not a pizza chef! 🍕 But I can show you what Vikash has cooked up with Python.",
       'My kitchen module is still in the oven. 🍳 My machine-learning module, however, is fully served — interested?',

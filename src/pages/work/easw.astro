@@ -1,0 +1,494 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { site } from '../../data/content';
+
+const EASW_URLS = {
+  demo: 'https://enterprise-ai-solution-workbench.vercel.app',
+  repo: 'https://github.com/vikash1602/enterprise-ai-solution-workbench',
+};
+
+const stack = [
+  'Python 3.12',
+  'FastAPI',
+  'React 18',
+  'TypeScript',
+  'Vite',
+  'SQLite WAL',
+  'Alembic',
+  'ChromaDB',
+  'all-MiniLM-L6-v2',
+  'Ollama',
+  'Qwen 3.5 9B',
+  'pytest',
+  'Vitest',
+  'Playwright',
+];
+
+const localCapabilities = [
+  'Authentication (scrypt + server-side sessions)',
+  'Document ingestion (PDF/TXT/Markdown, SHA-256 dedup)',
+  'Deterministic chunking and MiniLM embeddings',
+  'ChromaDB vector retrieval',
+  'Grounded generation with citation validation and safe refusal',
+  'Deterministic evaluation (metric v4.0.0)',
+  'Dataset management',
+  'Immutable experiment history',
+  'Deployment Advisor',
+  'Proposal Architect',
+];
+
+const deployFlow = [
+  { stage: 'GitHub repository', detail: EASW_URLS.repo },
+  { stage: 'Vercel build', detail: 'root directory: frontend' },
+  { stage: 'Portfolio build', detail: 'npm run build:portfolio' },
+  { stage: 'Output', detail: 'dist-portfolio/' },
+  { stage: 'Public static website', detail: EASW_URLS.demo },
+];
+
+const deployTable = [
+  { property: 'Source repository', value: EASW_URLS.repo, link: true },
+  { property: 'Hosting', value: 'Vercel', link: false },
+  { property: 'Frontend framework', value: 'Vite', link: false },
+  { property: 'Root directory', value: 'frontend', link: false },
+  { property: 'Build command', value: 'npm run build:portfolio', link: false },
+  { property: 'Output directory', value: 'dist-portfolio', link: false },
+  { property: 'Build mode', value: 'portfolio-demo', link: false },
+  { property: 'Production URL', value: EASW_URLS.demo, link: true },
+];
+
+const evaluationDimensions = [
+  'Recall@K and Precision@K for retrieval quality.',
+  'Mean Reciprocal Rank (MRR).',
+  'Token precision, token recall and token F1.',
+  'Claim-level citation validity and citation-support ratio.',
+  'Groundedness.',
+  'Refusal evaluation.',
+  'Explicit per-metric denominators — failed generations are excluded, never silently counted.',
+  'Immutable experiment snapshots with reproducible comparisons.',
+];
+
+const gallery = [
+  { img: 'overview', caption: 'Overview — product identity, illustrative eight-stage workflow, latest-evaluation comparison with per-metric denominators.' },
+  { img: 'rag-studio', caption: 'RAG Explorer (RAG Studio) — semantic retrieval over indexed chunks with cosine similarity scores; no LLM in this mode.' },
+  { img: 'evaluation-lab', caption: 'Evaluation Lab — labelled question sets run through the full pipeline with deterministic scoring.' },
+  { img: 'dataset-manager', caption: 'Datasets (Dataset Manager) — CSV/JSON/JSONL import with per-row validation; datasets are evaluation assets, never embedded.' },
+  { img: 'results', caption: 'Results — side-by-side comparison matrix; every metric carries its evaluation denominator.' },
+  { img: 'documents', caption: 'Documents — ingestion and extraction stats with SHA-256 dedup.' },
+  { img: 'settings', caption: 'Settings — local LLM providers (Ollama / OpenAI-compatible / stub) with health verification and masked keys.' },
+];
+
+const challenges = [
+  {
+    title: 'Fixing grading defects through evidence, not prompt tweaks',
+    detail:
+      'The five-experiment Northstar series exposed false-negative and false-positive grading behaviour in the dataset grading. Dataset v2 corrected the keyword grading and the findings fed back into the metric framework — defects were corrected, not hidden behind prompt changes.',
+  },
+  {
+    title: 'Structurally separating synthetic evidence from real results',
+    detail:
+      'Stub providers emit is_synthetic = true by construction, so recorded test runs can never be mixed with genuine model results. Provenance is enforced by the data model, not by convention.',
+  },
+  {
+    title: 'Immutable snapshots and honest denominators',
+    detail:
+      'Every experiment is an immutable snapshot and every metric carries its explicit denominator — failed generations are excluded from the count rather than silently scored.',
+  },
+  {
+    title: 'Isolating the local application from the public demonstration',
+    detail:
+      'The public Vercel edition is built from a separate portfolio build (portfolio-demo mode) with curated fixtures and zero connection to the local SQLite database, ChromaDB instance or Ollama runtime. Isolation is enforced by the build, not by discipline.',
+  },
+  {
+    title: 'Conservative handling of ambiguous questions',
+    detail:
+      'When retrieved evidence does not establish a resolution guarantee, the system refuses instead of guessing — and the refusal behaviour itself is measured by the evaluation framework.',
+  },
+  {
+    title: 'A reproducible public demonstration without exposing private data',
+    detail:
+      'The published site walks all eight modules with curated fixtures and recorded retrievals — reproducible for any visitor — while private documents and local infrastructure stay entirely off the public build (verified by an automated scanner: 13 assets, 0 violations).',
+  },
+];
+
+const intro = [
+  'Designed and developed a local-first, full-stack platform for evaluating LLM and RAG configurations using deterministic evaluation metrics and generating traceable, evidence-linked enterprise AI solution proposals.',
+  'Implemented document ingestion, deterministic chunking, MiniLM embeddings, ChromaDB retrieval and grounded generation with citation validation and safe refusal when evidence is insufficient.',
+  'Developed a versioned evaluation framework with claim-level citation support, groundedness and refusal metrics, explicit metric denominators, retrieval eligibility rules and immutable experiment snapshots.',
+  'Validated the evaluation methodology through a five-experiment Northstar series that exposed and corrected grading defects. Built two enterprise-oriented capabilities: an AI-assisted solution Advisor and a Proposal Architect that converts an RFP into structured requirements and traceable proposals.',
+  'The full application runs locally using FastAPI, React, SQLite, ChromaDB and Ollama with Qwen 3.5 9B. A separate, read-only public demonstration presents curated datasets, recorded retrievals and verified experiment results.',
+];
+---
+
+<Layout
+  title="EASW Case Study — Evidence-Based RAG Evaluation & Enterprise AI Workbench | Vikash G"
+  description="Case study of EASW: a local-first, CPU-only platform for deterministic LLM/RAG evaluation, evidence-grounded generation, traceable enterprise AI proposals — with a read-only public demonstration on Vercel."
+>
+  <div class="relative z-10">
+    <!-- Case-study header -->
+    <header class="border-b-4 border-neo-black bg-neo-white">
+      <nav class="mx-auto flex max-w-7xl items-center justify-between gap-3 p-4" aria-label="Case study navigation">
+        <a
+          href="/"
+          class="bg-neo-black px-3 py-2 font-mono text-sm font-bold text-neo-green shadow-hard-sm transition-transform hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none"
+        >
+          {site.logo}<span class="ml-1 inline-block h-3 w-2 animate-pulse bg-neo-green align-middle"></span>
+        </a>
+        <a
+          href="/#projects"
+          class="border-2 border-neo-black bg-neo-yellow px-3.5 py-2 font-mono text-xs font-bold tracking-widest shadow-hard-sm transition-transform hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none"
+          data-cursor-label="GO ↗"
+        >
+          ← BACK TO SELECTED WORKS
+        </a>
+      </nav>
+    </header>
+
+    <main id="main" class="mx-auto max-w-5xl px-4 py-14 sm:px-6 md:py-20">
+      <!-- Hero -->
+      <div data-reveal>
+        <p class="font-mono text-xs font-bold tracking-widest text-neo-black/60">
+          CASE_STUDY // AI ENGINEERING · RAG · EVALUATION
+        </p>
+        <h1 class="mt-4 font-display text-4xl font-bold uppercase leading-[0.95] tracking-tight sm:text-6xl">
+          EASW: Evidence-Based RAG <span class="text-stroke">Evaluation</span> &amp; Enterprise AI Workbench
+        </h1>
+        <div class="mt-6 flex flex-wrap gap-2">
+          {stack.map((tag) => (
+            <span class="bg-neo-black px-2.5 py-1 font-mono text-xs font-bold text-white">{tag}</span>
+          ))}
+        </div>
+
+        <!-- Actions near the heading: Live Demo primary, GitHub Source secondary -->
+        <div class="mt-8 flex flex-wrap gap-3">
+          <a
+            href={EASW_URLS.demo}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn bg-neo-green text-neo-black"
+            data-cursor-label="LIVE DEMO ↗"
+          >
+            LIVE DEMO <span aria-hidden="true">↗</span>
+          </a>
+          <a
+            href={EASW_URLS.repo}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn bg-neo-white text-neo-black"
+            data-cursor-label="GITHUB SOURCE ↗"
+          >
+            GITHUB SOURCE <span aria-hidden="true">↗</span>
+          </a>
+          <a href="#publication" class="btn bg-neo-purple text-white" data-cursor-label="DEPLOYMENT ↗">
+            DEPLOYMENT <span aria-hidden="true">↘</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Screenshot -->
+      <figure class="mt-10 border-4 border-neo-black bg-neo-black shadow-hard-md" data-reveal>
+        <img
+          src="/images/projects/easw/overview.webp"
+          alt="Enterprise AI Solution Workbench dashboard showing its AI Engineering Research Studio, RAG pipeline workflow, evaluation lab and document-management modules."
+          width="1200"
+          height="750"
+          class="block w-full"
+          loading="lazy"
+        />
+        <figcaption class="border-t-4 border-neo-black bg-white px-4 py-2.5 font-mono text-[11px] tracking-widest text-neo-black/60">
+          EASW workspace — Overview, RAG Explorer, Evaluation Lab, Datasets, Experiments, Results, Documents &amp; How It Works.
+        </figcaption>
+      </figure>
+
+      <!-- 01 Overview -->
+      <section class="mt-14" aria-label="Overview" data-reveal>
+        <p class="font-mono text-xs font-bold tracking-widest text-neo-black/50">01 // OVERVIEW</p>
+        <div class="mt-3 border-x-4 border-neo-black bg-white p-6 shadow-hard-md md:p-8">
+          {intro.map((paragraph) => (
+            <p class="mt-4 text-sm leading-relaxed md:text-base first:mt-0">{paragraph}</p>
+          ))}
+          <p class="mt-5 border-l-4 border-neo-blue bg-neo-white p-3 font-mono text-xs leading-relaxed text-neo-black/80">
+            IMPORTANT: the public Vercel application is a read-only demonstration of curated content — it does not
+            perform live model inference. The complete local AI workbench and the public static demonstration are
+            separate environments.
+          </p>
+        </div>
+      </section>
+
+      <!-- 02 Architecture -->
+      <section class="mt-14" aria-label="Architecture" data-reveal>
+        <p class="font-mono text-xs font-bold tracking-widest text-neo-black/50">02 // ARCHITECTURE</p>
+        <h2 class="mt-2 font-display text-3xl font-bold uppercase md:text-4xl">
+          Two environments, <span class="text-stroke">clearly separated</span>
+        </h2>
+
+        <!-- A. Full local application -->
+        <div class="mt-8 border-4 border-neo-black bg-white p-6 shadow-hard-md md:p-8">
+          <p class="flex flex-wrap items-center gap-3">
+            <span class="bg-neo-black px-2.5 py-1 font-mono text-[11px] font-bold tracking-widest text-neo-green">A</span>
+            <span class="font-display text-xl font-bold uppercase">The full local application</span>
+          </p>
+          <p class="mt-3 text-sm leading-relaxed md:text-base">
+            A modular monolith (FastAPI) behind a React + TypeScript SPA. The original local application supports the
+            complete workflow end to end:
+          </p>
+          <pre class="mt-5 overflow-x-auto border-2 border-neo-black bg-neo-black p-4 font-mono text-xs leading-relaxed text-neo-green"><code>React + TypeScript frontend
+        ↓
+FastAPI modular monolith
+        ↓
+SQLite WAL + Alembic
+        ↓
+ChromaDB vector store
+        ↓
+MiniLM embeddings
+        ↓
+Ollama local inference — Qwen 3.5 9B</code></pre>
+          <ul class="mt-5 grid gap-2 sm:grid-cols-2">
+            {
+              localCapabilities.map((cap) => (
+                <li class="flex gap-2 text-sm leading-relaxed">
+                  <span class="font-bold text-neo-purple" aria-hidden="true">
+                    ✓
+                  </span>
+                  <span>{cap}</span>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+
+        <!-- B. Independent public demonstration -->
+        <div class="mt-6 border-4 border-neo-black bg-neo-black p-6 text-white shadow-hard-md md:p-8">
+          <p class="flex flex-wrap items-center gap-3">
+            <span class="bg-neo-yellow px-2.5 py-1 font-mono text-[11px] font-bold tracking-widest text-neo-black">B</span>
+            <span class="font-display text-xl font-bold uppercase text-neo-yellow">The independent public demonstration</span>
+          </p>
+          <p class="mt-3 text-sm leading-relaxed text-white/80 md:text-base">
+            A separate deployment flow publishes a read-only showcase — none of the local infrastructure is involved:
+          </p>
+          <pre class="mt-5 overflow-x-auto border-2 border-neo-yellow/40 bg-[#1d1d1d] p-4 font-mono text-xs leading-relaxed text-neo-yellow"><code>GitHub repository
+        ↓
+Vercel build
+        ↓
+Vite portfolio build (npm run build:portfolio)
+        ↓
+dist-portfolio/
+        ↓
+Public static website</code></pre>
+          <ul class="mt-5 space-y-2">
+            {
+              [
+                'Uses curated static fixtures.',
+                'Shows recorded retrievals and verified experiment results.',
+                'Is deliberately read-only.',
+                'Does not connect to the private local runtime.',
+                'Does not access the local SQLite database.',
+                'Does not access the private ChromaDB instance.',
+                'Does not run local Ollama inference.',
+              ].map((line) => (
+                <li class="flex gap-2 text-sm leading-relaxed">
+                  <span class="font-bold text-neo-red" aria-hidden="true">
+                    ✗
+                  </span>
+                  <span>{line}</span>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+      </section>
+
+      <!-- 03 Screenshots -->
+      <section class="mt-14" aria-label="Screenshots" data-reveal>
+        <p class="font-mono text-xs font-bold tracking-widest text-neo-black/50">03 // INSIDE THE WORKBENCH</p>
+        <h2 class="mt-2 font-display text-3xl font-bold uppercase md:text-4xl">Genuine screenshots</h2>
+        <div class="mt-6 space-y-8">
+          {
+            gallery.map((shot) => (
+              <figure class="border-4 border-neo-black bg-neo-black shadow-hard-md">
+                <img
+                  src={`/images/projects/easw/${shot.img}.webp`}
+                  alt={`EASW ${shot.img.replace(/-/g, ' ')} module screenshot.`}
+                  width="1200"
+                  height="750"
+                  class="block w-full"
+                  loading="lazy"
+                />
+                <figcaption class="border-t-4 border-neo-black bg-white px-4 py-2.5 text-xs leading-relaxed text-neo-black/80">
+                  {shot.caption}
+                </figcaption>
+              </figure>
+            ))
+          }
+        </div>
+      </section>
+
+      <!-- 04 Evaluation methodology -->
+      <section class="mt-14" aria-label="Evaluation methodology" data-reveal>
+        <p class="font-mono text-xs font-bold tracking-widest text-neo-black/50">04 // EVALUATION METHODOLOGY</p>
+        <h2 class="mt-2 font-display text-3xl font-bold uppercase md:text-4xl">
+          Metric <span class="text-neo-blue">v4.0.0</span>, golden-tested
+        </h2>
+        <div class="mt-5 border-l-4 border-neo-purple bg-white p-6 shadow-hard-sm">
+          <ul class="space-y-2.5">
+            {
+              evaluationDimensions.map((line) => (
+                <li class="flex gap-2 text-sm leading-relaxed">
+                  <span class="font-bold text-neo-purple" aria-hidden="true">
+                    &gt;
+                  </span>
+                  <span>{line}</span>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+        <blockquote class="mt-5 border-2 border-neo-black bg-neo-grey p-4 font-mono text-xs leading-relaxed text-neo-black/80">
+          “Groundedness and citation support are deterministic lexical proxies. Citation validity confirms that a
+          citation resolves to a retrieved source; it does not establish logical entailment. These metrics should not be
+          interpreted as proof of semantic correctness.”
+        </blockquote>
+        <p class="mt-4 text-sm leading-relaxed md:text-base">
+          The <strong>five-experiment Northstar series</strong> (01, 02, 03A, 03B, 04) validated the methodology —
+          exposing and correcting grading defects along the way. <strong>grounded-v1</strong> is the production prompt;
+          a <strong>grounded-v3 candidate</strong> was evaluated and not adopted. One documented limitation: ambiguous
+          questions are handled conservatively — when evidence does not establish a resolution guarantee, the system
+          refuses rather than guessing.
+        </p>
+      </section>
+
+      <!-- 05 Publication & deployment -->
+      <section id="publication" class="mt-14 scroll-mt-24" aria-label="Publication and deployment" data-reveal>
+        <p class="font-mono text-xs font-bold tracking-widest text-neo-black/50">05 // PUBLICATION &amp; DEPLOYMENT</p>
+        <h2 class="mt-2 font-display text-3xl font-bold uppercase md:text-4xl">
+          How the public <span class="text-stroke">demonstration</span> ships
+        </h2>
+        <div class="mt-5 overflow-x-auto border-4 border-neo-black bg-white shadow-hard-md">
+          <table class="w-full border-collapse text-sm">
+            <tbody>
+              {
+                deployTable.map((row) => (
+                  <tr class="border-b-2 border-neo-black/20 last:border-b-0">
+                    <th
+                      scope="row"
+                      class="w-56 shrink-0 border-r-2 border-neo-black/20 px-4 py-3 text-left align-top font-mono text-xs font-bold tracking-widest text-neo-black/60"
+                    >
+                      {row.property}
+                    </th>
+                    <td class="break-all px-4 py-3 font-mono text-xs font-bold">
+                      {row.link ? (
+                        <a
+                          href={row.value}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="underline decoration-2 underline-offset-2 hover:bg-neo-yellow"
+                        >
+                          {row.value}
+                        </a>
+                      ) : (
+                        row.value
+                      )}
+                    </td>
+                  </tr>
+                ))
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="mt-4 border-l-4 border-neo-red bg-white p-4 text-sm leading-relaxed">
+          <strong>Read this before clicking the demo:</strong> the hosted public version is a
+          <strong>read-only static demonstration</strong> — not a deployed instance of the complete local FastAPI and
+          Ollama runtime. It presents curated datasets, recorded retrievals and verified experiment results only.
+        </p>
+        <a
+          href={EASW_URLS.demo}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn mt-5 bg-neo-green text-neo-black"
+          data-cursor-label="LIVE DEMO ↗"
+        >
+          VIEW LIVE DEPLOYMENT <span aria-hidden="true">↗</span>
+        </a>
+      </section>
+
+      <!-- 06 Testing -->
+      <section class="mt-14" aria-label="Testing and validation" data-reveal>
+        <p class="font-mono text-xs font-bold tracking-widest text-neo-black/50">06 // TESTING &amp; VALIDATION</p>
+        <h2 class="mt-2 font-display text-3xl font-bold uppercase md:text-4xl">Verified suites</h2>
+        <dl class="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {
+            [
+              { value: '49/49', label: 'FRONTEND · VITEST', color: 'text-neo-green' },
+              { value: '14/14', label: 'E2E · PLAYWRIGHT', color: 'text-neo-pink' },
+              { value: 'PASS', label: 'BACKEND · PYTEST', color: 'text-neo-blue' },
+              { value: 'CLEAN', label: 'TS + ESLINT', color: 'text-neo-purple' },
+            ].map((s) => (
+              <div class="border-2 border-neo-black bg-white p-5 text-center shadow-hard-sm">
+                <dd class={`font-display text-3xl font-bold ${s.color}`}>{s.value}</dd>
+                <dt class="mt-2 font-mono text-[10px] font-bold tracking-widest text-neo-black/60">{s.label}</dt>
+              </div>
+            ))
+          }
+        </dl>
+        <p class="mt-4 text-sm leading-relaxed md:text-base">
+          Suites are reported independently: the backend pytest suite is verified green (the full backend and the
+          frontend suites are separate — their counts are never summed). Static checks — TypeScript and ESLint — are
+          clean, and the public portfolio build is scanned automatically for API, localhost, Ollama or credential
+          references before publication (13 assets scanned, 0 violations on the last run).
+        </p>
+      </section>
+
+      <!-- 07 Performance -->
+      <section class="mt-14" aria-label="Engineering performance" data-reveal>
+        <p class="font-mono text-xs font-bold tracking-widest text-neo-black/50">07 // ENGINEERING PERFORMANCE</p>
+        <h2 class="mt-2 font-display text-3xl font-bold uppercase md:text-4xl">
+          CPU-only, <span class="text-neo-blue">zero cloud</span>
+        </h2>
+        <div class="mt-5 border-x-4 border-neo-black bg-white p-6 shadow-hard-md md:p-8">
+          <p class="text-sm leading-relaxed md:text-base">
+            The full local application runs on modest Windows hardware using <strong>CPU-only inference</strong>: a
+            local <strong>Ollama</strong> runtime serving <strong>Qwen 3.5 9B</strong>, with
+            <strong> no external model API dependency</strong> for local inference. Retrieval latency (ChromaDB +
+            MiniLM, CPU) is measured separately from generation latency (local LLM) — performance figures come from the
+            recorded experiment data, never from estimates.
+          </p>
+          <p class="mt-4 border-l-4 border-neo-blue bg-neo-white p-3 font-mono text-xs leading-relaxed text-neo-black/80">
+            Local CPU measurements describe the local machine only. The public Vercel demonstration is a static site
+            and executes no LLM inference at all.
+          </p>
+        </div>
+      </section>
+
+      <!-- 08 Challenges -->
+      <section class="mt-14" aria-label="Engineering challenges" data-reveal>
+        <p class="font-mono text-xs font-bold tracking-widest text-neo-black/50">08 // ENGINEERING CHALLENGES</p>
+        <h2 class="mt-2 font-display text-3xl font-bold uppercase md:text-4xl">Decisions &amp; outcomes</h2>
+        <div class="mt-4 space-y-4">
+          {
+            challenges.map((c) => (
+              <div class="border-4 border-neo-black bg-white p-6 shadow-hard-sm">
+                <h3 class="font-display text-xl font-bold uppercase">{c.title}</h3>
+                <p class="mt-2 text-sm leading-relaxed text-neo-black/80">{c.detail}</p>
+              </div>
+            ))
+          }
+        </div>
+      </section>
+
+      <!-- Back -->
+      <div class="mt-16 flex flex-wrap justify-center gap-4 pb-10" data-reveal>
+        <a href="/#projects" class="btn bg-neo-black text-neo-white" data-cursor-label="GO ↗">
+          ← BACK TO SELECTED WORKS
+        </a>
+        <a
+          href={EASW_URLS.demo}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn bg-neo-green text-neo-black"
+          data-cursor-label="LIVE DEMO ↗"
+        >
+          VIEW LIVE DEPLOYMENT <span aria-hidden="true">↗</span>
+        </a>
+      </div>
+    </main>
+  </div>
+</Layout>

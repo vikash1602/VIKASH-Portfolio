@@ -25,6 +25,7 @@ import { projects } from '../data/content';
                 class="group flex h-full flex-col border-4 border-neo-black bg-white p-4 shadow-hard-md md:p-6"
                 data-reveal
                 data-tilt
+                data-cursor-card
               >
                 <div class="border-4 border-neo-black bg-neo-black">
                   <img
@@ -52,31 +53,85 @@ import { projects } from '../data/content';
                 </ul>
 
                 {
-                  // Link row renders ONLY when a genuine URL exists — projects
-                  // without verified links show no buttons at all (no dead
-                  // "COMING SOON" states).
-                  (project.demo || project.repo) && (
+                  // CTA row. A button renders when a genuine URL exists (live
+                  // link) OR when the project declares the action via
+                  // demoLabel/repoLabel (visible-but-disabled with a LINK
+                  // PENDING chip until the URL is supplied). Projects with
+                  // neither show no buttons at all.
+                  (project.demo || project.repo || project.caseStudy || project.demoLabel || project.repoLabel) && (
                     <div class="mt-auto flex flex-wrap items-center gap-3 border-t-2 border-neo-black pt-5">
-                      {project.demo && (
+                      {project.demo ? (
                         <a
                           href={project.demo}
                           target="_blank"
                           rel="noopener noreferrer"
                           class="border-2 border-neo-black bg-neo-green px-3.5 py-2 font-mono text-xs font-bold tracking-widest shadow-hard-xs transition-transform hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none"
                         >
-                          LIVE DEMO <span aria-hidden="true">→</span>
+                          {project.demoLabel ?? 'LIVE DEMO'} <span aria-hidden="true">↗</span>
                         </a>
+                      ) : (
+                        project.demoLabel && (
+                          <span
+                            aria-disabled="true"
+                            title="Link pending — the public deployment URL has not been published yet."
+                            class="cursor-not-allowed border-2 border-neo-black bg-neo-green/40 px-3.5 py-2 font-mono text-xs font-bold tracking-widest text-neo-black/50 select-none"
+                          >
+                            {project.demoLabel} <span aria-hidden="true">↗</span>
+                          </span>
+                        )
                       )}
-                      {project.repo && (
+                      {project.repo ? (
                         <a
                           href={project.repo}
                           target="_blank"
                           rel="noopener noreferrer"
                           class="border-2 border-neo-black bg-neo-blue px-3.5 py-2 font-mono text-xs font-bold tracking-widest text-white shadow-hard-xs transition-transform hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none"
                         >
-                          SOURCE CODE <span aria-hidden="true">↗</span>
+                          {project.repoLabel ?? 'SOURCE CODE'} <span aria-hidden="true">↗</span>
                         </a>
+                      ) : (
+                        project.repoLabel && (
+                          <span
+                            aria-disabled="true"
+                            title="Link pending — the repository URL has not been published yet."
+                            class="cursor-not-allowed border-2 border-neo-black bg-neo-blue/40 px-3.5 py-2 font-mono text-xs font-bold tracking-widest text-white/60 select-none"
+                          >
+                            {project.repoLabel} <span aria-hidden="true">↗</span>
+                          </span>
+                        )
                       )}
+                      {project.caseStudy ? (
+                        <a
+                          href={project.caseStudy}
+                          class="border-2 border-neo-black bg-neo-purple px-3.5 py-2 font-mono text-xs font-bold tracking-widest text-white shadow-hard-xs transition-transform hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none"
+                          data-cursor-label="READ ↗"
+                        >
+                          {project.caseStudyLabel ?? 'CASE STUDY'} <span aria-hidden="true">↗</span>
+                        </a>
+                      ) : (
+                        project.caseStudyLabel && (
+                          <span
+                            aria-disabled="true"
+                            title="Case study is being prepared — content arrives from the FoodBridge project."
+                            class="cursor-not-allowed border-2 border-neo-black bg-neo-purple/40 px-3.5 py-2 font-mono text-xs font-bold tracking-widest text-white/60 select-none"
+                          >
+                            {project.caseStudyLabel} <span aria-hidden="true">↗</span>
+                          </span>
+                        )
+                      )}
+                      {
+                        // Small pending indicator only when something is disabled.
+                        (project.demoLabel || project.repoLabel || project.caseStudyLabel) &&
+                        !(
+                          (project.demo || !project.demoLabel) &&
+                          (project.repo || !project.repoLabel) &&
+                          (project.caseStudy || !project.caseStudyLabel)
+                        ) && (
+                          <span class="ml-auto font-mono text-[10px] font-bold tracking-widest text-neo-black/40">
+                            LINK PENDING
+                          </span>
+                        )
+                      }
                     </div>
                   )
                 }
